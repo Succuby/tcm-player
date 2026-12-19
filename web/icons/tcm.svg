@@ -1,0 +1,36 @@
+<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TCM">
+  <defs>
+    <linearGradient id="tcmGold__UID__" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6dc95"/><stop offset=".55" stop-color="#d9b25f"/><stop offset="1" stop-color="#a87a2a"/>
+    </linearGradient>
+    <radialGradient id="tcmHalo__UID__" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#4fd1c5" stop-opacity=".24"/><stop offset="1" stop-color="#4fd1c5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="120" cy="116" r="50" fill="url(#tcmHalo__UID__)"/>
+  <g class="lg-halo">
+    <circle cx="120" cy="116" r="52" fill="none" stroke="#d9b25f" stroke-width="4.5" stroke-dasharray="10 6.336" opacity=".5"/>
+    <g fill="#b07ad9"><circle cx="120" cy="64" r="2.6"/><circle cx="172" cy="116" r="2.6"/><circle cx="120" cy="168" r="2.6"/><circle cx="68" cy="116" r="2.6"/></g>
+  </g>
+  <circle cx="120" cy="116" r="44" fill="none" stroke="#4fd1c5" stroke-width="1.4" opacity=".7"/>
+  <path d="M52 224V116A68 68 0 0 1 188 116V224" fill="none" stroke="url(#tcmGold__UID__)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M60 224V116A60 60 0 0 1 180 116V224" fill="none" stroke="#d9b25f" stroke-width="1.2" opacity=".55"/>
+  <path d="M28 226H212" stroke="url(#tcmGold__UID__)" stroke-width="4" stroke-linecap="round"/>
+  <g fill="none" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round">
+    <path class="lg-vine" pathLength="100" d="M44 224C30 204 50 186 34 164C20 144 24 116 40 106C50 100 56 110 48 116C44 119 40 116 42 112"/>
+    <path class="lg-vine" pathLength="100" d="M196 224C210 204 190 186 206 164C220 144 216 116 200 106C190 100 184 110 192 116C196 119 200 116 198 112"/>
+  </g>
+  <g fill="#b07ad9" opacity=".9">
+    <path class="lg-leaf" d="M40 190C26 188 18 178 20 168C30 172 38 180 40 190Z"/>
+    <path class="lg-leaf lg-leaf--b" d="M200 190C214 188 222 178 220 168C210 172 202 180 200 190Z"/>
+  </g>
+  <g class="lg-lily">
+    <path d="M120 8C109 21 109 36 120 48C131 36 131 21 120 8Z" fill="url(#tcmGold__UID__)"/>
+    <path d="M118 48C99 48 89 34 91 21C101 29 112 38 118 48Z" fill="#d9b25f" opacity=".85"/>
+    <path d="M122 48C141 48 151 34 149 21C139 29 128 38 122 48Z" fill="#d9b25f" opacity=".85"/>
+    <circle cx="120" cy="45" r="2.8" fill="#b07ad9"/>
+  </g>
+  <text class="lg-mono" x="120" y="128" text-anchor="middle" font-family="Federant, Georgia, 'Times New Roman', serif" font-size="34" letter-spacing="2" fill="url(#tcmGold__UID__)" stroke="#3a2a10" stroke-width=".5">TCM</text>
+  <text class="lg-shine" x="120" y="128" text-anchor="middle" font-family="Federant, Georgia, 'Times New Roman', serif" font-size="34" letter-spacing="2" fill="none" stroke="#fff3c9" stroke-width="1">TCM</text>
+  <path d="M94 142C104 136 112 148 120 142C128 136 136 148 146 142" fill="none" stroke="#4fd1c5" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

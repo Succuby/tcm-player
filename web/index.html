@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="TCM on bootybay.quest: Romanian radio theatre, 1951–2018. Stories for someone that matters.">
+  <meta name="theme-color" content="#030711">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="TCM">
+  <title>TCM // BOOTYBAY.QUEST</title>
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Federant&family=Chakra+Petch:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"><div class="atmo-grid"></div><div class="atmo-vignette"></div></div>
+
+  <nav class="topbar">
+    <a class="back" href="/">&larr; BACK TO THE BAY</a>
+    <span class="case">#BB-15 // WANTED // STORYTELLER</span>
+  </nav>
+
+  <header class="masthead">
+    <div class="logo-well" id="logo-well"><!-- logo injected by app.js --></div>
+    <p class="eyebrow">TEATRU RADIOFONIC · 1951–2018</p>
+    <h1>TCM</h1>
+    <p class="lede">Stories for someone that matters.</p>
+    <p id="rig" class="rig">Reaching the rig…</p>
+  </header>
+
+  <div class="dock">
+    <section class="player" aria-label="Player">
+      <div class="np-text">
+        <div id="np-title" class="np-title">Pick a story</div>
+        <div id="np-meta" class="np-meta">Search the archive below</div>
+      </div>
+      <div class="controls">
+        <button id="prev" class="ctl" type="button" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button id="back" class="ctl" type="button" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg><span>15</span></button>
+        <button id="play" class="play" type="button" aria-label="Play" data-state="idle">
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          <svg class="i-load" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke-width="3"/></svg>
+        </button>
+        <button id="fwd" class="ctl" type="button" aria-label="Forward 30 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/></svg><span>30</span></button>
+        <button id="next" class="ctl" type="button" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <div class="seek">
+        <span id="t-cur" class="t">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position" disabled>
+        <span id="t-dur" class="t">0:00</span>
+      </div>
+      <div class="np-bottom">
+        <span id="status" class="status">Ready</span>
+        <button id="rate" class="chip" type="button" aria-label="Playback speed">1×</button>
+        <label class="vol">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+          <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+        </label>
+      </div>
+    </section>
+
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="Search author, title or year" autocomplete="off" autocapitalize="off"
+             spellcheck="false" enterkeyhint="search" aria-label="Search the archive">
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button id="tab-lib" class="tab on" type="button" role="tab" aria-selected="true">Archive <b id="n-lib">0</b></button>
+      <button id="tab-pl" class="tab" type="button" role="tab" aria-selected="false">My playlists <b id="n-pl">0</b></button>
+    </div>
+  </div>
+
+  <main>
+    <section id="view-lib">
+      <div class="toolbar">
+        <h2 id="lib-title" class="h-lib">All stories</h2>
+        <select id="sort" aria-label="Sort">
+          <option value="author">Author A–Z</option>
+          <option value="title">Title A–Z</option>
+          <option value="old">Oldest first</option>
+          <option value="new">Newest first</option>
+        </select>
+        <button id="select-mode" class="chip" type="button" aria-pressed="false">Select</button>
+      </div>
+      <ul id="list" class="list"></ul>
+      <button id="more" class="more" type="button" hidden>Show more</button>
+    </section>
+
+    <section id="view-pl" hidden>
+      <div id="pl-index">
+        <div class="toolbar">
+          <h2 class="h-pl">Playlists on this device</h2>
+          <button id="pl-new" class="chip gold" type="button">+ New</button>
+          <button id="pl-import" class="chip" type="button">Import</button>
+          <input id="pl-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <ul id="pl-list" class="list"></ul>
+        <p id="pl-empty" class="empty">No playlists yet. In the archive, tap <b>+</b> on a story, or use <b>Select</b> to pick several at once.</p>
+      </div>
+      <div id="pl-detail" hidden>
+        <div class="toolbar">
+          <button id="pl-back" class="chip" type="button">&larr; Playlists</button>
+          <h2 id="pl-name" class="h-pl"></h2>
+        </div>
+        <div class="pl-actions">
+          <button id="pl-play" class="chip gold" type="button">▶ Play all</button>
+          <button id="pl-shuffle" class="chip" type="button">Shuffle</button>
+          <button id="pl-rename" class="chip" type="button">Rename</button>
+          <button id="pl-export" class="chip" type="button">Export</button>
+          <button id="pl-delete" class="chip danger" type="button">Delete</button>
+        </div>
+        <ul id="pl-tracks" class="list"></ul>
+        <p id="pl-tracks-empty" class="empty" hidden>This playlist is empty. Add stories from the archive.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="selbar" class="selbar" hidden>
+    <span id="sel-count">0 selected</span>
+    <button id="sel-all" class="chip" type="button">All shown</button>
+    <button id="sel-clear" class="chip" type="button">Clear</button>
+    <button id="sel-add" class="chip gold" type="button">Add to playlist</button>
+  </div>
+
+  <dialog id="sheet" class="sheet">
+    <form method="dialog">
+      <h3 id="sheet-title">Add to playlist</h3>
+      <ul id="sheet-list" class="sheet-list"></ul>
+      <div class="sheet-new">
+        <input id="sheet-name" type="text" maxlength="60" placeholder="New playlist name" autocomplete="off">
+        <button id="sheet-create" class="chip gold" type="button">Create &amp; add</button>
+      </div>
+      <button class="chip sheet-close" value="cancel">Close</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="credit">
+    <span>☠ BOOTYBAY.QUEST</span>
+    <span>Streams from the rig · playlists stay on your device</span>
+  </footer>
+
+  <audio id="audio" preload="none"></audio>
+  <script src="app.js?v=2" defer></script>
+</body>
+</html>

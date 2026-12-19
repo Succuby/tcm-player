@@ -1,0 +1,5 @@
+*.exe
+build/
+src/bin/
+src/obj/
+tcm.json
