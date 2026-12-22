@@ -97,8 +97,10 @@ async function loadLibrary() {
     rigEl.className = 'rig ok';
     rigEl.textContent = tracks.length + ' stories on the rig';
     $('#n-lib').textContent = tracks.length;
+    buildCollections();
     renderLibrary(true);
     if (view === 'pl') renderPlaylists();
+    if (view === 'col') renderCollections();
     restoreLast();
   } catch {
     rigEl.className = 'rig off';
@@ -108,6 +110,7 @@ async function loadLibrary() {
     rigEl.querySelector('button').onclick = loadLibrary;
     listEl.innerHTML = '';
     if (view === 'pl') renderPlaylists();
+    if (view === 'col') renderCollections();
   }
 }
 
@@ -140,7 +143,7 @@ function trackRow(t, opts = {}) {
   if (current && current.id === t.id) li.classList.add('playing');
   if (selected.has(t.id) && !opts.inPlaylist) li.classList.add('sel');
 
-  if (!opts.inPlaylist) {
+  if (!opts.inPlaylist && !opts.inCol) {
     const check = document.createElement('span');
     check.className = 'check';
     li.appendChild(check);
@@ -152,7 +155,9 @@ function trackRow(t, opts = {}) {
   title.textContent = t.t;
   const meta = document.createElement('div');
   meta.className = 'meta';
-  meta.textContent = (who(t) || 'Unknown author') + ' · ' + mb(t.s);
+  meta.textContent = opts.inCol
+    ? [t.a, (t.f || '').split(SEP).filter((x) => DISC.test(x.trim())).pop(), mb(t.s)].filter(Boolean).join(' · ')
+    : (who(t) || 'Unknown author') + ' · ' + mb(t.s);
   if (t.f) meta.title = t.f;
   const prog = progressOf(t.id);
   if (prog >= 0.95) {
@@ -315,19 +320,170 @@ function sheetCreate() {
 $('#sheet-create').onclick = sheetCreate;
 $('#sheet-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sheetCreate(); } });
 
-/* ---------- playlists view ---------- */
+/* ---------- views ---------- */
+const VIEWS = ['lib', 'col', 'pl'];
 function switchView(v) {
   view = v;
-  $('#tab-lib').classList.toggle('on', v === 'lib');
-  $('#tab-pl').classList.toggle('on', v === 'pl');
-  $('#tab-lib').setAttribute('aria-selected', String(v === 'lib'));
-  $('#tab-pl').setAttribute('aria-selected', String(v === 'pl'));
-  $('#view-lib').hidden = v !== 'lib';
-  $('#view-pl').hidden = v !== 'pl';
-  if (v === 'pl') { if (selecting) setSelecting(false); renderPlaylists(); }
+  VIEWS.forEach((k) => {
+    const on = k === v;
+    $('#tab-' + k).classList.toggle('on', on);
+    $('#tab-' + k).setAttribute('aria-selected', String(on));
+    $('#view-' + k).hidden = !on;
+  });
+  if (v !== 'lib' && selecting) setSelecting(false);
+  if (v === 'pl') renderPlaylists();
+  if (v === 'col') renderCollections();
 }
-$('#tab-lib').onclick = () => switchView('lib');
-$('#tab-pl').onclick = () => switchView('pl');
+VIEWS.forEach((k) => { $('#tab-' + k).onclick = () => switchView(k); });
+
+/* ---------- collections: every subfolder on the rig is a ready-made playlist ----------
+   Folders like "CD 03" are merged into the book above them, and a folder of one-file books
+   (one subfolder per book, e.g. The Witcher) becomes one collection. Order is natural by folder, then file. */
+const DISC = /^(cd|disc|disk|part|partea|vol(ume)?)[\s._-]*\d+$/i;
+let collections = [];            // [{key, series, name, items: [id], bytes}]
+let openCol = null;              // key of the collection shown in detail
+const SEP = ' › ';
+const fileName = (t) => (t.a ? t.a + ' - ' : '') + t.t;
+const tidySeries = (s) => s
+  .replace(/[\s_-]*(audiobooks?|filelist)\s*$/i, '')
+  .replace(/\s*\(full collection\)\s*$/i, '')
+  .replace(/(?<=\S)-(?=The\b)/g, ' — ')
+  .trim();
+const tidyName = (s) => s.replace(/^\d+\s*-\s*/, '').replace(/_ /g, ': ').trim();
+
+function buildCollections() {
+  const groups = new Map();      // folder path -> tracks
+  const put = (k, list) => { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(...list); };
+  for (const t of tracks) {
+    if (!t.f) continue;          // top-level recordings stay in the archive only
+    const parts = t.f.split(SEP);
+    while (parts.length > 1 && DISC.test(parts[parts.length - 1].trim())) parts.pop();
+    put(parts.join(SEP), [t]);
+  }
+  const singles = new Map();     // parent -> one-file child folders
+  for (const [k, list] of groups) {
+    if (list.length !== 1 || !k.includes(SEP)) continue;
+    const parent = k.slice(0, k.lastIndexOf(SEP));
+    if (!singles.has(parent)) singles.set(parent, []);
+    singles.get(parent).push(k);
+  }
+  for (const [parent, keys] of singles) {
+    if (keys.length < 2) continue;
+    keys.forEach((k) => { put(parent, groups.get(k)); groups.delete(k); });
+  }
+  collections = [...groups].map(([key, list]) => {
+    list.sort((x, y) => natural.compare(x.f, y.f) || natural.compare(fileName(x), fileName(y)));
+    const parts = key.split(SEP);
+    return {
+      key,
+      series: tidySeries(parts[0]),
+      // A lone file loose in a series folder (a bonus interview, say) is named after itself, not the series.
+      name: parts.length > 1 ? tidyName(parts.slice(1).join(SEP)) : list.length === 1 ? list[0].t : tidySeries(parts[0]),
+      items: list.map((t) => t.id),
+      bytes: list.reduce((n, t) => n + t.s, 0),
+    };
+  }).sort((x, y) => natural.compare(x.key.split(SEP)[0], y.key.split(SEP)[0]) || natural.compare(x.key, y.key));
+  $('#n-col').textContent = collections.length;
+}
+
+// Where to pick a collection up: the first part not yet heard (or the start, once all are heard).
+function resumeIndex(c) {
+  const i = c.items.findIndex((id) => progressOf(id) < 0.95);
+  return i < 0 ? 0 : i;
+}
+function colProgress(c) {
+  const heard = c.items.filter((id) => progressOf(id) >= 0.95).length;
+  const started = heard || c.items.some((id) => progressOf(id) > 0.01);
+  return { heard, started };
+}
+
+function renderCollections() {
+  const c = collections.find((x) => x.key === openCol);
+  $('#col-index').hidden = !!c;
+  $('#col-detail').hidden = !c;
+  if (c) { renderColDetail(c); return; }
+  const root = $('#col-groups');
+  root.textContent = '';
+  $('#col-empty').hidden = collections.length > 0;
+  $('#col-empty').textContent = tracks.length ? 'No subfolders on the rig yet.' : 'Waiting for the rig…';
+  let ul = null;
+  let series = null;
+  collections.forEach((col) => {
+    if (col.series !== series) {
+      series = col.series;
+      const count = collections.filter((x) => x.series === series).length;
+      const h = document.createElement('h3');
+      h.className = 'series';
+      h.textContent = series;
+      const n = document.createElement('small');
+      n.textContent = count + (count === 1 ? ' collection' : ' collections');
+      h.appendChild(n);
+      ul = document.createElement('ul');
+      ul.className = 'list';
+      root.append(h, ul);
+    }
+    const li = document.createElement('li');
+    li.className = 'row pl-card';
+    li.dataset.col = col.key;
+    li.innerHTML = '<div class="text"><div class="title"></div><div class="meta"></div></div>';
+    li.querySelector('.title').textContent = col.name;
+    const { heard, started } = colProgress(col);
+    li.querySelector('.meta').textContent = col.items.length + (col.items.length === 1 ? ' part' : ' parts')
+      + ' · ' + mb(col.bytes) + (started ? ' · ' + heard + ' of ' + col.items.length + ' heard' : '');
+    li.appendChild(iconBtn('▶', (started ? 'Continue ' : 'Play ') + col.name, 'play'));
+    ul.appendChild(li);
+  });
+}
+$('#col-groups').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-col]');
+  if (!li) return;
+  const c = collections.find((x) => x.key === li.dataset.col);
+  if (!c) return;
+  if (e.target.closest('button')?.dataset.act === 'play') { startQueue(c.items, resumeIndex(c), c.name); return; }
+  openCol = c.key;
+  renderCollections();
+  window.scrollTo({ top: 0 });
+});
+
+function renderColDetail(c) {
+  $('#col-name').textContent = c.name;
+  $('#col-series').textContent = c.series === c.name ? '' : c.series;
+  const { started } = colProgress(c);
+  $('#col-play').textContent = started ? '▶ Continue' : '▶ Play all';
+  const ul = $('#col-tracks');
+  ul.textContent = '';
+  const frag = document.createDocumentFragment();
+  c.items.forEach((id) => frag.appendChild(trackRow(byId.get(id), { inCol: true })));
+  ul.appendChild(frag);
+}
+const currentCol = () => collections.find((x) => x.key === openCol);
+$('#col-tracks').addEventListener('click', (e) => {
+  const c = currentCol();
+  const li = e.target.closest('.row');
+  if (!c || !li) return;
+  if (e.target.closest('button')?.dataset.act === 'add') { openSheet([li.dataset.id]); return; }
+  startQueue(c.items, c.items.indexOf(li.dataset.id), c.name);
+});
+$('#col-back').onclick = () => { openCol = null; renderCollections(); };
+$('#col-play').onclick = () => { const c = currentCol(); if (c) startQueue(c.items, resumeIndex(c), c.name); };
+$('#col-restart').onclick = () => { const c = currentCol(); if (c) startQueue(c.items, 0, c.name); };
+$('#col-shuffle').onclick = () => {
+  const c = currentCol();
+  if (!c) return;
+  const ids = c.items.slice();
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  startQueue(ids, 0, c.name);
+};
+$('#col-save').onclick = () => {
+  const c = currentCol();
+  if (!c) return;
+  const p = createPlaylist(c.name);
+  p.items = c.items.slice();
+  savePlaylists();
+  toast('Saved “' + p.name + '” to Mine');
+};
+
+/* ---------- playlists view ---------- */
 
 function renderPlaylists() {
   const pl = playlists.find((p) => p.id === openPl);
@@ -459,7 +615,7 @@ function load(t, autoplay) {
   current = t;
   store.set('last', { id: t.id, queue, qi, label: queueLabel });
   $('#np-title').textContent = t.t;
-  $('#np-meta').textContent = label(t) + (queueLabel ? ' · ' + queueLabel : '');
+  $('#np-meta').textContent = label(t) + (queueLabel && !label(t).includes(queueLabel) ? ' · ' + queueLabel : '');
   document.title = t.t + ' // TCM';
   const saved = positions[t.id];
   pendingSeek = saved && saved[0] > 10 && (!saved[1] || saved[0] < saved[1] - 20) ? saved[0] : 0;
@@ -592,6 +748,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveP
 
 function refreshRows() {
   if (view === 'lib') renderLibrary(false);
+  else if (view === 'col') renderCollections();
   else renderPlaylists();
 }
 

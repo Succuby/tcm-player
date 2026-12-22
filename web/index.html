@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Federant&family=Chakra+Petch:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <div class="atmosphere" aria-hidden="true"><div class="atmo-grid"></div><div class="atmo-vignette"></div></div>
@@ -75,7 +75,8 @@
 
     <div class="tabs" role="tablist">
       <button id="tab-lib" class="tab on" type="button" role="tab" aria-selected="true">Archive <b id="n-lib">0</b></button>
-      <button id="tab-pl" class="tab" type="button" role="tab" aria-selected="false">My playlists <b id="n-pl">0</b></button>
+      <button id="tab-col" class="tab" type="button" role="tab" aria-selected="false">Collections <b id="n-col">0</b></button>
+      <button id="tab-pl" class="tab" type="button" role="tab" aria-selected="false">Mine <b id="n-pl">0</b></button>
     </div>
   </div>
 
@@ -93,6 +94,30 @@
       </div>
       <ul id="list" class="list"></ul>
       <button id="more" class="more" type="button" hidden>Show more</button>
+    </section>
+
+    <section id="view-col" hidden>
+      <div id="col-index">
+        <div class="toolbar">
+          <h2 class="h-col">Ready-made collections</h2>
+        </div>
+        <div id="col-groups"></div>
+        <p id="col-empty" class="empty" hidden>Waiting for the rig…</p>
+      </div>
+      <div id="col-detail" hidden>
+        <div class="toolbar">
+          <button id="col-back" class="chip" type="button">&larr; Collections</button>
+          <h2 id="col-series" class="h-col"></h2>
+        </div>
+        <h3 id="col-name" class="col-name"></h3>
+        <div class="pl-actions">
+          <button id="col-play" class="chip gold" type="button">▶ Play all</button>
+          <button id="col-restart" class="chip" type="button">From the start</button>
+          <button id="col-shuffle" class="chip" type="button">Shuffle</button>
+          <button id="col-save" class="chip" type="button">Save to Mine</button>
+        </div>
+        <ul id="col-tracks" class="list"></ul>
+      </div>
     </section>
 
     <section id="view-pl" hidden>
@@ -151,6 +176,6 @@
   </footer>
 
   <audio id="audio" preload="none"></audio>
-  <script src="app.js?v=3" defer></script>
+  <script src="app.js?v=4" defer></script>
 </body>
 </html>
