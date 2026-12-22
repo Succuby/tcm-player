@@ -60,7 +60,10 @@ const fmt = (sec) => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 };
 const mb = (b) => (b / 1048576).toFixed(0) + ' MB';
-const label = (t) => (t.a ? t.a + ' · ' : '') + (t.y || 'year unknown');
+// Folder a recording sits in ("" = top level). The collection's own top folder is dropped when there is a deeper one.
+const where = (t) => { const p = (t.f || '').split(' › ').filter(Boolean); return p.slice(p.length > 1 ? 1 : 0).join(' › '); };
+const who = (t) => [t.a, where(t)].filter(Boolean).join(' · ');
+const label = (t) => (t.a ? t.a + ' · ' : '') + (where(t) ? where(t) + ' · ' : '') + (t.y || 'year unknown');
 let toastTimer = 0;
 function toast(msg) {
   const el = $('#toast');
@@ -88,7 +91,7 @@ async function loadLibrary() {
     const res = await fetch(RIG + '/api/library', { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    tracks = data.items.map((t) => ({ ...t, key: fold(t.a + ' ' + t.t + ' ' + t.y) }));
+    tracks = data.items.map((t) => ({ ...t, key: fold(t.a + ' ' + t.t + ' ' + t.y + ' ' + (t.f || '')) }));
     byId.clear();
     tracks.forEach((t) => byId.set(t.id, t));
     rigEl.className = 'rig ok';
@@ -109,11 +112,13 @@ async function loadLibrary() {
 }
 
 /* ---------- library view ---------- */
+const natural = new Intl.Collator('ro', { numeric: true, sensitivity: 'base' });
+const byTitle = (x, y) => natural.compare(x.t, y.t) || natural.compare(x.f || '', y.f || '');
 const sorters = {
-  author: null, // server order: author, then title
-  title: (x, y) => x.t.localeCompare(y.t, 'ro'),
-  old: (x, y) => (x.y || '9999').localeCompare(y.y || '9999') || x.t.localeCompare(y.t, 'ro'),
-  new: (x, y) => (y.y || '0').localeCompare(x.y || '0') || x.t.localeCompare(y.t, 'ro'),
+  author: null, // server order: author, then folder, then title
+  title: (x, y) => byTitle(x, y),
+  old: (x, y) => (x.y || '9999').localeCompare(y.y || '9999') || byTitle(x, y),
+  new: (x, y) => (y.y || '0').localeCompare(x.y || '0') || byTitle(x, y),
 };
 
 function filtered() {
@@ -147,7 +152,8 @@ function trackRow(t, opts = {}) {
   title.textContent = t.t;
   const meta = document.createElement('div');
   meta.className = 'meta';
-  meta.textContent = (t.a || 'Unknown author') + ' · ' + mb(t.s);
+  meta.textContent = (who(t) || 'Unknown author') + ' · ' + mb(t.s);
+  if (t.f) meta.title = t.f;
   const prog = progressOf(t.id);
   if (prog >= 0.95) {
     const h = document.createElement('span');
@@ -603,7 +609,7 @@ function mediaSession(t) {
   if (!('mediaSession' in navigator)) return;
   const icon = new URL('icons/icon-512.png', location.href).href;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: t.t, artist: t.a || 'Teatru radiofonic', album: 'TCM' + (t.y ? ' · ' + t.y : ''),
+    title: t.t, artist: t.a || where(t) || 'Teatru radiofonic', album: where(t) || ('TCM' + (t.y ? ' · ' + t.y : '')),
     artwork: [{ src: icon, sizes: '512x512', type: 'image/png' }],
   });
   const ms = navigator.mediaSession;

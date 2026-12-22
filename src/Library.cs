@@ -12,11 +12,12 @@ namespace TcmPlayer;
 
 /// <summary>One recording. Id is a hash of the file name, so it stays the same across rescans
 /// (playlists saved on listeners' devices keep working when files are added).</summary>
-sealed record Track(string Id, string Author, string Title, string Year, long Size, string Path);
+sealed record Track(string Id, string Author, string Title, string Year, string Folder, long Size, string Path);
 
 /// <summary>
-/// The MP3 folder on the rig. Only files directly in this folder are served, looked up by id,
-/// so no request can reach any other path. Rescans when the folder changes.
+/// The audio folder on the rig, subfolders included (audiobooks keep their chapters in folders).
+/// Files are served only by id from the scanned set, so no request can reach any other path;
+/// links/junctions are skipped so the scan never leaves the folder. Rescans when anything changes.
 /// </summary>
 sealed class Library : IDisposable
 {
@@ -38,7 +39,11 @@ sealed class Library : IDisposable
         Scan();
         if (Directory.Exists(folder))
         {
-            watcher = new FileSystemWatcher(folder, "*.mp3") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size };
+            watcher = new FileSystemWatcher(folder)
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size,
+            };
             FileSystemEventHandler h = (_, _) => debounce.Change(3000, Timeout.Infinite);
             watcher.Created += h; watcher.Deleted += h; watcher.Changed += h;
             watcher.Renamed += (_, _) => debounce.Change(3000, Timeout.Infinite);
@@ -50,21 +55,39 @@ sealed class Library : IDisposable
 
     public Track? Find(string id) { lock (gate) return byId.TryGetValue(id, out var t) ? t : null; }
 
+    static readonly string[] AudioExt = { ".mp3", ".m4a", ".m4b" };
+    public static bool IsAudio(string path) =>
+        AudioExt.Contains(System.IO.Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    static readonly EnumerationOptions Walk = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+    };
+
+    [System.Runtime.InteropServices.DllImport("shlwapi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int StrCmpLogicalW(string a, string b);
+    /// <summary>Explorer order: "Chapter 2" before "Chapter 10".</summary>
+    static readonly Comparer<string> Natural = Comparer<string>.Create((a, b) => StrCmpLogicalW(a, b));
+
     void Scan()
     {
         var map = new Dictionary<string, Track>();
         try
         {
             if (Directory.Exists(Folder))
-                foreach (var path in Directory.EnumerateFiles(Folder, "*.mp3", SearchOption.TopDirectoryOnly))
+                foreach (var path in Directory.EnumerateFiles(Folder, "*", Walk))
                 {
-                    var name = System.IO.Path.GetFileName(path);
+                    if (!IsAudio(path)) continue;
                     long size;
                     try { size = new FileInfo(path).Length; } catch { continue; }
                     if (size < 32 * 1024) continue; // still being copied, or empty
-                    var (author, title, year) = Parse(name);
-                    var id = IdFor(name);
-                    map[id] = new Track(id, author, title, year, size, path);
+                    // Top-level files keep their old id (relative path = file name), so saved playlists still work.
+                    var rel = System.IO.Path.GetRelativePath(Folder, path).Replace(System.IO.Path.DirectorySeparatorChar, '/');
+                    var (author, title, year) = Parse(System.IO.Path.GetFileName(path));
+                    var id = IdFor(rel);
+                    map[id] = new Track(id, author, title, year, FolderLabel(rel), size, path);
                 }
         }
         catch (IOException) { }
@@ -73,8 +96,9 @@ sealed class Library : IDisposable
         var items = map.Values
             .OrderBy(t => t.Author.Length == 0 ? 1 : 0)
             .ThenBy(t => t.Author, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
-            .Select(t => new { id = t.Id, a = t.Author, t = t.Title, y = t.Year, s = t.Size });
+            .ThenBy(t => t.Folder, Natural)
+            .ThenBy(t => t.Title, Natural)
+            .Select(t => new { id = t.Id, a = t.Author, t = t.Title, y = t.Year, f = t.Folder, s = t.Size });
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new { count = map.Count, updated = DateTimeOffset.UtcNow, items });
         var tag = "\"" + Convert.ToHexString(SHA1.HashData(bytes))[..16] + "\"";
 
@@ -87,8 +111,16 @@ sealed class Library : IDisposable
         if (changed) Changed?.Invoke();
     }
 
-    public static string IdFor(string fileName) =>
-        Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(fileName.ToLowerInvariant())))[..12].ToLowerInvariant();
+    public static string IdFor(string relativePath) =>
+        Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(relativePath.ToLowerInvariant())))[..12].ToLowerInvariant();
+
+    /// <summary>"Harry.Potter.Audiobooks/Book 1 - …/Chapter 01.mp3" → "Harry Potter Audiobooks › Book 1 - …"; "" for top-level files.</summary>
+    public static string FolderLabel(string rel)
+    {
+        var parts = rel.Split('/');
+        return string.Join(" › ", parts.Take(parts.Length - 1)
+            .Select(p => p.Contains(' ') ? p : p.Replace('.', ' ').Replace('_', ' ').Trim()));
+    }
 
     static readonly Regex YearTail = new(@"\s*@\s*\(?\s*(\d{4})?\s*\)?\s*$");
 

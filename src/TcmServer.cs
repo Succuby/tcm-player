@@ -123,7 +123,8 @@ sealed class TcmServer : IAsyncDisposable
             var info = new FileInfo(track.Path);
             var tag = new EntityTagHeaderValue("\"" + track.Id + info.Length.ToString("x") + "\"");
             res.Headers.CacheControl = "public, max-age=86400";
-            var result = Results.File(fs, "audio/mpeg", fileDownloadName: null,
+            var mime = track.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
+            var result = Results.File(fs, mime, fileDownloadName: null,
                 lastModified: info.LastWriteTimeUtc, entityTag: tag, enableRangeProcessing: true);
             await result.ExecuteAsync(ctx);
         }
