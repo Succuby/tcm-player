@@ -32,20 +32,25 @@ sealed class MainForm : Form
     readonly LinkLabel enableLink;
     readonly System.Windows.Forms.Timer copiedTimer = new() { Interval = 1500 };
     readonly System.Windows.Forms.Timer statsTimer = new() { Interval = 2000 };
-    readonly bool startMinimized;
+    readonly bool atStartup;
+    readonly Panel body;
+    readonly NotifyIcon tray;
+    readonly EventWaitHandle showSignal = new(false, EventResetMode.AutoReset, Program.ShowSignalName);
     bool funnelRequested, closing;
     string? enableUrl;
 
-    public MainForm(bool startMinimized)
+    public MainForm(bool atStartup)
     {
-        this.startMinimized = startMinimized;
+        this.atStartup = atStartup;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
         Text = "TCM — Live";
         ClientSize = new Size(500, 270);
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
+        MinimumSize = SizeFromClientSize(ClientSize);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
         StartPosition = FormStartPosition.CenterScreen;
+        if (atStartup) WindowState = FormWindowState.Maximized;
         BackColor = Ink;
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10f);
@@ -66,7 +71,7 @@ sealed class MainForm : Form
         };
         var subtitle = new Label
         {
-            Text = "stories for someone that matters", Location = new Point(136, 20), AutoSize = true,
+            Text = "stories for someone that matters", Location = new Point(146, 20), AutoSize = true,
             ForeColor = Verdigris, Font = new Font("Georgia", 9.5f, FontStyle.Italic),
         };
         statusDot = new Label
@@ -131,15 +136,42 @@ sealed class MainForm : Form
 
         var footer = new Label
         {
-            Text = "The audio never leaves this PC: it streams from the folder. Close this window to go offline.",
+            Text = "Audio streams from this PC. Close this window or Quit in the tray to go offline.",
             Location = new Point(20, 244), AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f),
         };
 
-        Controls.AddRange([logo, title, subtitle, statusDot, statusText, linkBox, copyButton, openButton,
+        // Everything sits on one fixed-size panel kept centred, so the window can be maximized.
+        body = new Panel { Location = Point.Empty, Size = new Size(500, 270), BackColor = Ink };
+        body.Controls.AddRange([logo, title, subtitle, statusDot, statusText, linkBox, copyButton, openButton,
             libraryLabel, folderLabel, folderButton, autostart, enableLink, footer]);
+        Controls.Add(body);
+        Resize += (_, _) =>
+        {
+            body.Location = new Point(Math.Max(0, (ClientSize.Width - body.Width) / 2),
+                                      Math.Max(0, (ClientSize.Height - body.Height) / 2));
+        };
+
+        // Tray icon next to the clock: click to bring the window back, right-click for more.
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Show TCM", null, (_, _) => ShowWindowNow()).Font = new Font(menu.Font, FontStyle.Bold);
+        menu.Items.Add("Open the player", null, (_, _) => Launch(TcmServer.LocalUrl));
+        menu.Items.Add("Copy the public link", null, (_, _) => CopyLink());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Quit (go offline)", null, (_, _) => Close());
+        tray = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "TCM — Live", Visible = true, ContextMenuStrip = menu };
+        tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowWindowNow(); };
+
+        // A second launch (desktop shortcut) signals this one to come forward.
+        ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) =>
+        {
+            if (!closing && IsHandleCreated) BeginInvoke(ShowWindowNow);
+        }, null, Timeout.Infinite, executeOnlyOnce: false);
 
         statsTimer.Tick += (_, _) => UpdateStats();
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     static Button MakeButton(string text, Color back, Point at, Size size)
     {
@@ -171,17 +203,31 @@ sealed class MainForm : Form
         libraryLabel.ForeColor = Color.White;
         var n = server.ActiveStreams;
         libraryLabel.Text = $"{lib.Count} recordings  ·  {n} stream{(n == 1 ? "" : "s")} playing now";
+        var tip = $"TCM — Live · {n} playing";
+        tray.Text = tip.Length > 63 ? tip[..63] : tip;
     }
 
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        if (startMinimized) WindowState = FormWindowState.Minimized;
+        // Keep the startup entry current (older builds registered it with --min).
+        try { if (Settings.StartsWithWindows) Settings.StartsWithWindows = true; } catch { }
+    }
+
+    void ShowWindowNow()
+    {
+        Show();
+        // SW_RESTORE brings a minimized window back to what it was before (maximized stays maximized).
+        if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9);
+        Activate();
+        BringToFront();
     }
 
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        // Windows can override the first show state of a process (e.g. how it was launched), so re-apply it.
+        if (atStartup && WindowState != FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
         await StartAsync();
     }
 
@@ -289,6 +335,8 @@ sealed class MainForm : Form
         if (funnelRequested)
             Task.Run(Tailscale.FunnelOffAsync).Wait(TimeSpan.FromSeconds(10));
         Task.Run(async () => await server.DisposeAsync()).Wait(TimeSpan.FromSeconds(4));
+        tray.Visible = false;
+        tray.Dispose();
         base.OnFormClosing(e);
     }
 }

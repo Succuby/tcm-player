@@ -43,7 +43,7 @@ sealed class Settings
         set
         {
             using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue(RunName, $"\"{Environment.ProcessPath}\" --min");
+            if (value) k.SetValue(RunName, $"\"{Environment.ProcessPath}\" --startup");
             else k.DeleteValue(RunName, throwOnMissingValue: false);
         }
     }
