@@ -30,7 +30,8 @@ const store = {
   },
 };
 
-let tracks = [];                 // [{id, a, t, y, s, key}]
+let tracks = [];                 // [{id, a, t, y, s, f, key}] everything on the rig
+let archive = [];                // top-level recordings only (no folder)
 const byId = new Map();
 let playlists = store.get('playlists', []);   // [{id, name, items: [trackId], created}]
 let positions = store.get('pos', {});         // trackId -> [seconds, duration]
@@ -95,8 +96,9 @@ async function loadLibrary() {
     byId.clear();
     tracks.forEach((t) => byId.set(t.id, t));
     rigEl.className = 'rig ok';
-    rigEl.textContent = tracks.length + ' stories on the rig';
-    $('#n-lib').textContent = tracks.length;
+    archive = tracks.filter((t) => !t.f);   // the Archive is the top-level radio theatre; subfolders live in Collections
+    rigEl.textContent = archive.length + ' stories on the rig';
+    $('#n-lib').textContent = archive.length;
     buildCollections();
     renderLibrary(true);
     if (view === 'pl') renderPlaylists();
@@ -126,7 +128,7 @@ const sorters = {
 
 function filtered() {
   const words = fold(query).split(/\s+/).filter(Boolean);
-  let out = words.length ? tracks.filter((t) => words.every((w) => t.key.includes(w))) : tracks.slice();
+  let out = words.length ? archive.filter((t) => words.every((w) => t.key.includes(w))) : archive.slice();
   if (sorters[sortBy]) out.sort(sorters[sortBy]);
   return out;
 }
